@@ -2,7 +2,7 @@
 let state = pageState();
 const update = fresh => { state = fresh; draw(); };
 
-// Around the short address: "bahari.yourdomain.com", or "yoursite.workers.dev/bahari" before there is a domain.
+// Around the short address: "bahari.yourdomain.com", or "yoursite.vercel.app/bahari" before there is a domain.
 function around(root) {
   root.querySelector('.before').textContent = state.mainDomain ? '' : state.host + '/';
   root.querySelector('.after').textContent = state.mainDomain ? '.' + state.mainDomain : '';

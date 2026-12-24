@@ -21,11 +21,13 @@ Online payments, guest accounts, email/SMS, syncing with Airbnb or Booking.com.
 2. A separate copy per villa. Fully independent, but every setup and update repeats.
 
 ## Platform
-First built in PHP for ordinary hosting, then rebuilt at the user's request.
-1. **HTML, CSS and JavaScript on Cloudflare (chosen by the user).** Keeps every
-   feature, free hosting, new villa addresses work at once. Trade-off: needs a
-   Cloudflare account, and the domain's DNS has to be managed there.
-2. Plain HTML and CSS. No shared bookings, no `/admin`: files edited by hand.
+First built in PHP, then in JavaScript on Cloudflare, now on Vercel at the user's request.
+1. **HTML, CSS and JavaScript on Vercel, with a Turso database (chosen by the user).**
+   Turso speaks the same SQL as the Cloudflare store, so the booking rules barely change.
+   Trade-off: Vercel's free plan is for non-commercial use only, so a business needs Pro.
+2. The same with a Neon (Postgres) database. Works too, but every query needs rewriting.
+3. Staying on Cloudflare. Free for this size, but not what the user wants to use.
+4. Plain files with no database. No shared bookings, no `/admin`.
 
 ## Rules
 - A guest request holds the dates for 24 hours, shown yellow. Unconfirmed holds
@@ -37,13 +39,15 @@ First built in PHP for ordinary hosting, then rebuilt at the user's request.
   rooms, prices, currency, deposit %, WhatsApp number and password.
 
 ## Builder's calls (not discussed with the user)
-- A single Durable Object holds all data. Cloudflare creates it on deploy (no database
-  to set up) and runs one copy, so bookings are handled one at a time.
-- Until there is a domain, villas live at `/name` and `/name/admin` on the free
-  `workers.dev` address. The same addresses keep working afterwards.
+- Vercel runs several copies of the code at once, so no rule may rely on "look first,
+  then save". Taking dates, confirming, removing a room and counting login tries are each
+  one SQL statement that checks and saves together.
+- The code runs in Dublin, next to Turso's Ireland database: the closest pair to East Africa.
+- Until there is a domain, villas live at `/name` and `/name/admin` on the
+  `vercel.app` address. The same addresses keep working afterwards.
 - `/admin` on the *main* domain is for whoever runs the system: add a villa, change
   its address, reset an owner's password. Its password is the
-  `MAIN_PASSWORD` secret in Cloudflare.
+  `MAIN_PASSWORD` environment variable in Vercel.
 - Guests choose dates first; the page then lists every room for those dates.
 - Requests are limited to 30 nights, 18 months ahead, and 10 an hour per
   connection, so one person can't fill a calendar. Login attempts are limited too.

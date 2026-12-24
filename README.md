@@ -1,6 +1,6 @@
 # Villa calendar
 
-A small booking calendar for villas that don't need a whole website. Made with HTML, CSS and JavaScript, and runs on Cloudflare's free plan.
+A small booking calendar for villas that don't need a whole website. Made with HTML, CSS and JavaScript. It runs on Vercel, with its bookings in a Turso database.
 
 - **Guests** open the villa's address, tap a day, see at once whether it's free, and book on WhatsApp.
 - **Owners** open the same address with `/admin` at the end and log in. The guest page never mentions it.
@@ -8,9 +8,9 @@ A small booking calendar for villas that don't need a whole website. Made with H
 
 | | Before you have a domain | With your own domain |
 |---|---|---|
-| Guests | `yoursite.workers.dev/bahari` | `bahari.yourdomain.com` |
-| Villa owner | `yoursite.workers.dev/bahari/admin` | `bahari.yourdomain.com/admin` |
-| You | `yoursite.workers.dev/admin` | `yourdomain.com/admin` |
+| Guests | `yoursite.vercel.app/bahari` | `bahari.yourdomain.com` |
+| Villa owner | `yoursite.vercel.app/bahari/admin` | `bahari.yourdomain.com/admin` |
+| You | `yoursite.vercel.app/admin` | `yourdomain.com/admin` |
 
 A villa can also use its own domain, such as `baharivillas.com` and `baharivillas.com/admin`.
 
@@ -23,39 +23,34 @@ A villa can also use its own domain, such as `baharivillas.com` and `baharivilla
 
 No payment is taken on the page. If the guest never sends the WhatsApp message, the owner still sees the request, but not the guest's number.
 
-## Put it online (free, no domain needed)
+## Put it online (no domain needed)
 
-1. Make a free account at [cloudflare.com](https://dash.cloudflare.com/sign-up).
-2. Go to **Workers & Pages**, choose **Create application**, then **GitHub**, and pick this repository.
-3. Keep the name `villa-calendar`. Leave the build command empty and the deploy command as `npx wrangler deploy`. Check that the production branch is the one with this code.
-4. Choose **Save and Deploy**. Cloudflare shows your address, ending in `workers.dev`.
-5. Open the new Worker's **Settings > Variables and Secrets**. Add a **Secret** named `MAIN_PASSWORD` with a long password of your own (at least 10 characters).
+1. Make an account at [vercel.com](https://vercel.com/signup) with your GitHub login.
+2. Choose **Add New > Project** and import this repository. Leave the build settings as they are.
+3. Under **Environment Variables**, add `MAIN_PASSWORD` with a long password of your own (at least 10 characters). Choose **Deploy**. The site now says "Almost ready", because it has no database yet.
+4. In the project, open **Storage**, choose **Turso** and create a database. For its location pick **Ireland** (`aws-eu-west-1`), next to where the site runs. Connect it to this project for **Production**. That adds `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` by itself.
+5. Open **Deployments**, then the menu on the newest one, and choose **Redeploy**. Settings only take effect after a redeploy.
 6. Open your address with `/admin` at the end, log in and add a villa. Then log in at the villa's own `/admin` to add its rooms.
 
-Every change pushed to that branch goes online by itself. Bookings are kept.
+Every change pushed to the production branch goes online by itself. Check under **Settings > Environments > Production** that it's the branch with this code. Bookings are kept.
 
 ## Add your own domain
 
-1. In Cloudflare, add your domain (**Domains > Onboard a domain**, free plan). Cloudflare gives you two nameservers. Enter them where you bought the domain, then wait until Cloudflare says it's active.
-2. Under the domain's **DNS**, add these two records. Both must be **Proxied** (orange cloud):
-
-   | Type | Name | Content |
-   |---|---|---|
-   | AAAA | `@` | `100::` |
-   | AAAA | `*` | `100::` |
-
-3. In the Worker's **Settings > Domains & Routes**, add two routes: `yourdomain.com/*` and `*.yourdomain.com/*`.
-4. In **Settings > Variables and Secrets**, add a text variable `MAIN_DOMAIN` with the value `yourdomain.com`.
+1. In the project's **Settings > Domains**, add `yourdomain.com`. If Vercel offers to redirect it to `www`, choose not to.
+2. Add `*.yourdomain.com` too. That covers every villa's address.
+3. Vercel shows two nameservers. Enter them where you bought the domain, then wait until Vercel shows both as valid. If the domain already has email, copy its records to Vercel first.
+4. In **Settings > Environment Variables**, add `MAIN_DOMAIN` with the value `yourdomain.com`, then redeploy.
 
 After that, every villa you add works at once at `name.yourdomain.com`, with a secure address included.
 
-**A villa with its own domain:** add that domain to the same Cloudflare account, then choose **Domains & Routes > Add > Custom domain** in the Worker. Last, enter it for the villa on your `/admin` page.
+**A villa with its own domain:** add that domain under **Settings > Domains** and enter the DNS records Vercel shows where the domain was bought. Then enter it for the villa on your `/admin` page.
 
 ## Good to know
 
-- **Free limits:** Cloudflare's free plan allows 100,000 requests a day for all villas together. If you go over, the calendar stops until midnight UTC. The paid plan is $5 a month.
+- **Cost:** Vercel's free plan is only for [personal or non-commercial use](https://vercel.com/legal/terms). For a business you need Pro, from $20 a month. Turso's free plan is enough to start with.
+- **Previews:** if you connect the database for **Preview** as well, test versions of the site change your real bookings.
 - **Backups:** choose **Backup** on your `/admin` page to download every villa, room and booking. Do it regularly. There is no button to load a backup again, so keep it as your record. Passwords aren't in it.
-- **Time zone:** Tanzania is the default. For another, add a text variable `TIMEZONE`, such as `Africa/Nairobi`.
+- **Time zone:** Tanzania is the default. For another, add an environment variable `TIMEZONE`, such as `Africa/Nairobi`, then redeploy.
 - **Limits for guests:** up to 30 nights, 18 months ahead, and 10 holds an hour per internet connection.
 
 ## Try it on your computer
@@ -64,10 +59,6 @@ You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```bash
 npm install
-```
-
-```bash
-cp .dev.vars.example .dev.vars
 ```
 
 ```bash
@@ -80,10 +71,14 @@ Then, in a second window, add a sample villa. It prints the addresses and passwo
 npm run demo
 ```
 
+This uses its own bookings, in the file `local.db`. Delete that file to start again.
+
 ## Where things are
 
 | Folder | What's in it |
 |---|---|
-| `public/` | The pages (HTML), their style (CSS) and browser scripts |
-| `src/` | The booking rules, logins and shared store on Cloudflare |
+| `views/` | The pages (HTML) |
+| `public/` | Their style (CSS), browser scripts and font |
+| `src/` | The booking rules, logins and database |
+| `api/` | Where Vercel starts. `vercel.json` has its settings |
 | `test/` | Checks for all of it: `npm test` |

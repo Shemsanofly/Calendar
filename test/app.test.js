@@ -1,10 +1,10 @@
-import test from 'node:test';
+import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeApp, visitor, HOUR } from './helpers.js';
 
 /** A running system: one villa with two rooms, its owner logged in. */
 async function open(env) {
-  const all = makeApp(env), main = visitor(all.app, 'example.test'), owner = visitor(all.app, 'bahari.example.test');
+  const all = await makeApp(env), main = visitor(all.app, 'example.test'), owner = visitor(all.app, 'bahari.example.test');
   await main.post('/admin/api/login', { password: 'main-password-1' });
   const made = await main.post('/admin/api/villa', { name: 'Bahari', slug: 'bahari', phone: '255712345678', password: 'karibu-sana' });
   assert.equal(made.status, 200, JSON.stringify(made));
@@ -16,6 +16,8 @@ async function open(env) {
 }
 const stay = (room, a, z, name = 'Asha') => ({ room, in: a, out: z, name });
 
+// Side by side, because making passwords hard to guess also makes them slow to check.
+describe('the app', { concurrency: true }, () => {
 test('the web address picks the villa', async () => {
   const { app, main, guest } = await open();
   await main.post('/admin/api/address', { id: 1, slug: 'bahari', domain: 'baharivillas.com' });
@@ -31,7 +33,7 @@ test('the web address picks the villa', async () => {
 });
 test('it works before there is a domain', async () => {
   const { app } = await open({ MAIN_DOMAIN: undefined });
-  const host = 'villa-calendar.someone.workers.dev:8787', main = visitor(app, host);
+  const host = 'villa-calendar.vercel.app', main = visitor(app, host);
   await main.post('/admin/api/login', { password: 'main-password-1' });
   assert.equal((await main.get('/admin')).state.villas[0].address, `${host}/bahari`);
   const page = await visitor(app, host).get('/bahari');
@@ -49,7 +51,7 @@ test('the main page needs its password', async () => {
 });
 test('a missing or short main password never lets anyone in', async () => {
   for (const MAIN_PASSWORD of [undefined, '', 'short']) {
-    const v = visitor(makeApp({ MAIN_PASSWORD }).app, 'example.test');
+    const v = visitor((await makeApp({ MAIN_PASSWORD })).app, 'example.test');
     for (const password of [undefined, '', 'undefined', 'short']) assert.equal((await v.post('/admin/api/login', { password })).status, 422);
     assert.equal((await v.get('/admin')).page, 'login');
   }
@@ -129,6 +131,10 @@ test('password guessing is slowed down, for that visitor only', async () => {
   assert.match((await thief.post('/admin/api/login', { password: 'kusi-password' })).json.error, /Too many tries/);
   assert.equal((await visitor(app, 'kusi.example.test', '7.7.7.7').post('/admin/api/login', { password: 'kusi-password' })).status, 200);
   clock.now += 901;
+  // All at once doesn't get past the limit either.
+  const burst = await Promise.all([...Array(30).keys()].map(i => thief.post('/admin/api/login', { password: `guess${i}` })));
+  assert.equal(burst.filter(r => r.json.error.startsWith('Wrong password')).length, 10);
+  clock.now += 901;
   assert.equal((await thief.post('/admin/api/login', { password: 'kusi-password' })).status, 200);
 });
 test('one visitor cannot fill the calendar, but refused requests do not count', async () => {
@@ -145,4 +151,5 @@ test('the backup has the bookings but no logins', async () => {
   assert.deepEqual(Object.keys(r.download.data), ['villas', 'rooms', 'bookings']);
   assert.equal(r.download.data.bookings[0].guest, 'Asha');
   assert.equal(JSON.stringify(r).includes('pbkdf2'), false);
+});
 });

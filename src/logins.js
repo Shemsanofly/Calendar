@@ -1,7 +1,7 @@
 import { Refused } from './util.js';
 
 const DAYS_30 = 30 * 86400;
-const ROUNDS = 100_000; // The most Cloudflare's PBKDF2 allows.
+const ROUNDS = 600_000; // What OWASP advises for PBKDF2 with SHA-256.
 
 const text = s => new TextEncoder().encode(s);
 const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -45,18 +45,18 @@ export class Sessions {
   /** `badge` names who this is and their current password, so a new password ends old logins. */
   async start(badge) {
     const key = hex(crypto.getRandomValues(new Uint8Array(32))), id = await sha256(key);
-    this.db.run('DELETE FROM sessions WHERE ends <= ?', this.now);
-    this.db.run('INSERT INTO sessions (id, badge, ends) VALUES (?, ?, ?)', id, badge, this.now + DAYS_30);
+    await this.db.run('DELETE FROM sessions WHERE ends <= ?', this.now);
+    await this.db.run('INSERT INTO sessions (id, badge, ends) VALUES (?, ?, ?)', id, badge, this.now + DAYS_30);
     return key;
   }
 
   async has(key, badge) {
     if (!key) return false;
-    return !!this.db.get('SELECT 1 FROM sessions WHERE id = ? AND badge = ? AND ends > ?', await sha256(key), badge, this.now);
+    return !!await this.db.get('SELECT 1 FROM sessions WHERE id = ? AND badge = ? AND ends > ?', await sha256(key), badge, this.now);
   }
 
   async end(key) {
-    if (key) this.db.run('DELETE FROM sessions WHERE id = ?', await sha256(key));
+    if (key) await this.db.run('DELETE FROM sessions WHERE id = ?', await sha256(key));
   }
 }
 
@@ -67,18 +67,16 @@ export class Throttle {
     this.now = now;
   }
 
-  /** True when `max` tries were already made in the last `seconds`. Doesn't count as a try. */
-  full(who, max, seconds) {
-    return this.db.get('SELECT COUNT(*) AS n FROM tries WHERE who = ? AND at > ?', who, this.now - seconds).n >= max;
+  /** Counts this try and returns its number. Undefined when `max` were already made in the last `seconds`. */
+  async allow(who, max, seconds) {
+    await this.db.run('DELETE FROM tries WHERE at < ?', this.now - 86400);
+    const made = await this.db.get(`INSERT INTO tries (who, at) SELECT ?, ?
+      WHERE (SELECT COUNT(*) FROM tries WHERE who = ? AND at > ?) < ? RETURNING rowid AS id`, who, this.now, who, this.now - seconds, max);
+    return made?.id;
   }
 
-  /** Counts this try. False when there were too many already. */
-  allow(who, max, seconds) {
-    if (this.full(who, max, seconds)) return false;
-    this.db.run('DELETE FROM tries WHERE at < ?', this.now - 86400);
-    this.db.run('INSERT INTO tries (who, at) VALUES (?, ?)', who, this.now);
-    return true;
-  }
+  /** Takes back one try, by its number. */
+  undo(id) { return this.db.run('DELETE FROM tries WHERE rowid = ?', id); }
 
-  clear(who) { this.db.run('DELETE FROM tries WHERE who = ?', who); }
+  clear(who) { return this.db.run('DELETE FROM tries WHERE who = ?', who); }
 }

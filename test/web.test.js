@@ -1,33 +1,34 @@
-// Runs the real thing on Cloudflare's own local engine, with a throwaway store.
+// Runs the real site over HTTP, with a throwaway database.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { memoryDb } from './helpers.js';
 import http from 'node:http';
+import { NotSetUp, makeHandler } from '../src/web.js';
 
 const port = 20000 + Math.floor(Math.random() * 20000), dir = mkdtempSync(join(tmpdir(), 'villa-'));
 let server;
 before(async () => {
-  server = spawn(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'dev', '--port', port, '--inspector-port', '0', '--persist-to', dir,
-    '--var', 'MAIN_DOMAIN:example.test', '--var', 'MAIN_PASSWORD:main-password-1'], { detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
+  server = spawn(process.execPath, ['bin/serve.js'], { env: { ...process.env, PORT: port, LOCAL_DB: join(dir, 'villas.db'), MAIN_DOMAIN: 'example.test', MAIN_PASSWORD: 'main-password-1' } });
   await new Promise((ready, fail) => {
     let log = '';
     const read = d => { log += d; if (log.includes('Ready on')) ready(); };
     server.stdout.on('data', read);
     server.stderr.on('data', read);
     server.on('exit', () => fail(new Error(log)));
-    setTimeout(() => fail(new Error('Too slow to start: ' + log)), 40_000).unref();
+    setTimeout(() => fail(new Error('Too slow to start: ' + log)), 10_000).unref();
   });
-}, { timeout: 45_000 });
+}, { timeout: 12_000 });
 after(() => {
-  try { process.kill(-server.pid); } catch { /* Already stopped. */ }
+  server.kill();
   rmSync(dir, { recursive: true, force: true });
 });
 
-function ask(host, path, { json, headers = {}, method = json ? 'POST' : 'GET' } = {}) {
-  const body = json && JSON.stringify(json);
+function ask(host, path, { json, raw, headers = {}, method = json ? 'POST' : 'GET' } = {}) {
+  const body = raw ?? (json && JSON.stringify(json));
   return new Promise((done, fail) => {
     const r = http.request({ host: '127.0.0.1', port, path, method, headers: { Host: host, ...(body && { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }), ...headers } }, res => {
       let text = '';
@@ -53,7 +54,7 @@ test('from an empty system to a booking', async () => {
   const page = await ask(villa, '/');
   assert.equal(page.status, 200);
   assert.match(page.text, /<title>Bahari &lt;\/script&gt;&lt;b&gt; &amp; /);
-  assert.match(page.text, /<h1 data-fill="title">Bahari &lt;\/script&gt;/);
+  assert.match(page.text, /<h1>Bahari &lt;\/script&gt;/);
   assert.match(page.text, /href="https:\/\/wa\.me\/255712345678"/);
   assert.equal(page.text.replace(/="[^"]*"/g, '').includes('<b>'), false, 'the name must stay text');
   assert.equal(page.headers['set-cookie'], undefined);
@@ -87,15 +88,32 @@ test('logins travel safely', async () => {
   assert.equal((await ask('example.test', '/admin/api/login', { json: { password: 'main-password-1' }, headers: { 'Content-Type': 'text/plain' } })).status, 403);
   assert.equal((await ask('example.test', '/admin/api/login', { json: { password: 'x'.repeat(20_000) } })).status, 413);
 });
-test('plain http moves to https', async () => {
-  // Called directly, because Wrangler's local proxy rewrites this header.
-  const code = readFileSync('src/worker.js', 'utf8').replace(/^export \{ Store \}.*$/m, '');
-  const { default: worker } = await import('data:text/javascript,' + encodeURIComponent(code));
-  const r = await worker.fetch(new Request('http://bahari.co.tz/admin?x=1'), {});
-  assert.deepEqual([r.status, r.headers.get('Location')], [301, 'https://bahari.co.tz/admin?x=1']);
+test('a login on a secure address stays on secure addresses', async () => {
+  const r = await ask('example.test', '/admin/api/login', { json: { password: 'main-password-1' }, headers: { 'X-Forwarded-Proto': 'https', Origin: 'https://example.test' } });
+  assert.match(r.headers['set-cookie'][0], /; Secure$/);
+});
+test('broken requests are refused politely', async () => {
+  const send = body => ask('example.test', '/admin/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, raw: body });
+  for (const body of ['', '{', 'null', '[]']) assert.equal((await send(body)).status, 422, body);
+});
+test('without a database it says what to do, and recovers by itself after a failed start', async t => {
+  t.mock.method(console, 'error', () => {});
+  const visit = (handler, path = '/') => handler(new Request('https://villas.vercel.app' + path));
+  const empty = makeHandler(async () => { throw new NotSetUp('x'); }, {});
+  const page = await visit(empty);
+  assert.equal(page.status, 500);
+  assert.match(await page.text(), /connect a Turso database/);
+  assert.match((await (await visit(empty, '/api/state')).json()).error, /connect a Turso database/);
+
+  let tries = 0;
+  const shaky = makeHandler(async () => { if (++tries === 1) throw new Error('secret detail'); return memoryDb(); }, {});
+  assert.equal((await (await visit(shaky)).text()).includes('secret detail'), false);
+  assert.equal((await visit(shaky)).status, 200);
+  await visit(shaky);
+  assert.equal(tries, 2);
 });
 test('private files and unknown addresses stay closed', async () => {
-  for (const path of ['/guest.html', '/owner.html', '/src/app.js', '/wrangler.jsonc', '/.dev.vars', '/_headers', '/assets/', '/nobody']) assert.equal((await ask('example.test', path)).status, 404, path);
+  for (const path of ['/guest.html', '/owner.html', '/src/app.js', '/vercel.json', '/views/guest.html', '/assets/../package.json', '/api', '/api/index.js', '/assets/', '/nobody']) assert.equal((await ask('example.test', path)).status, 404, path);
   assert.equal((await ask('nobody.example.test', '/')).status, 404);
   assert.equal((await ask('example.test', '/', { method: 'DELETE' })).status, 405);
 });
