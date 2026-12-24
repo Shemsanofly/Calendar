@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-base="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Villa calendar</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#eef6f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a242a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/assets/icon.svg">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<main class="narrow wide">
+<header class="bar">
+<h1>Villas</h1>
+<a class="plain" href="/admin/backup">Backup</a>
+<button class="plain" id="logout">Log out</button>
+</header>
+<p class="say" id="say" role="status" hidden></p>
+<p id="none" hidden>No villas yet. Add the first one below.</p>
+<div id="villas"></div>
+<h2>Add a villa</h2>
+<form class="stack" id="new-villa">
+<label>Villa name<input name="name" maxlength="60" required></label>
+<label>Short address<span class="suffix"><span class="before"></span><input name="slug" autocapitalize="none" placeholder="bahari" required><span class="after"></span></span></label>
+<label>Its own domain, if it has one<input name="domain" autocapitalize="none" placeholder="baharivillas.com"></label>
+<label>Owner's WhatsApp number, with country code<input name="phone" type="tel" placeholder="255712345678" required></label>
+<label>First password for the owner<input name="password" minlength="8" autocomplete="off" autocapitalize="none" required></label>
+<button class="go">Add villa</button>
+</form>
+</main>
+<script type="application/json" id="state"></script>
+<script src="/assets/ui.js"></script>
+<script src="/assets/forms.js"></script>
+<script src="/assets/main.js"></script>
+</body>
+</html>

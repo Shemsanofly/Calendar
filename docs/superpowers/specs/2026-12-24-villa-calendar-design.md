@@ -20,6 +20,13 @@ Online payments, guest accounts, email/SMS, syncing with Airbnb or Booking.com.
    Trade-off: an outage affects every villa.
 2. A separate copy per villa. Fully independent, but every setup and update repeats.
 
+## Platform
+First built in PHP for ordinary hosting, then rebuilt at the user's request.
+1. **HTML, CSS and JavaScript on Cloudflare (chosen by the user).** Keeps every
+   feature, free hosting, new villa addresses work at once. Trade-off: needs a
+   Cloudflare account, and the domain's DNS has to be managed there.
+2. Plain HTML and CSS. No shared bookings, no `/admin`: files edited by hand.
+
 ## Rules
 - A guest request holds the dates for 24 hours, shown yellow. Unconfirmed holds
   open again by themselves. "Deposit received" makes the booking firm.
@@ -30,9 +37,13 @@ Online payments, guest accounts, email/SMS, syncing with Airbnb or Booking.com.
   rooms, prices, currency, deposit %, WhatsApp number and password.
 
 ## Builder's calls (not discussed with the user)
-- PHP 8.1+ with SQLite and no dependencies: runs on ordinary cheap hosting.
+- A single Durable Object holds all data. Cloudflare creates it on deploy (no database
+  to set up) and runs one copy, so bookings are handled one at a time.
+- Until there is a domain, villas live at `/name` and `/name/admin` on the free
+  `workers.dev` address. The same addresses keep working afterwards.
 - `/admin` on the *main* domain is for whoever runs the system: add a villa, change
-  its address, reset an owner's password. Its password lives in `config.php`.
+  its address, reset an owner's password. Its password is the
+  `MAIN_PASSWORD` secret in Cloudflare.
 - Guests choose dates first; the page then lists every room for those dates.
 - Requests are limited to 30 nights, 18 months ahead, and 10 an hour per
   connection, so one person can't fill a calendar. Login attempts are limited too.

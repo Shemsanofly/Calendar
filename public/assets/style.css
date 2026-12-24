@@ -35,6 +35,8 @@ label{display:block;font-weight:600}
 /* The answer to "is it free?" is the headline of the page. */
 .answer{margin:22px 0 16px;min-height:6rem}
 .answer p{color:var(--ink);font-size:clamp(2rem,9.5vw,2.75rem);font-weight:800;line-height:1.05;letter-spacing:-.025em;text-wrap:balance}
+body:not(.no-rooms) .soon,.no-rooms #answer,.no-rooms .calendar,.no-rooms .panel{display:none}
+.answer strong{color:var(--ink);font-size:2.25rem;line-height:1.05}
 .answer small{display:block;font-size:1.0625rem;margin-top:8px}
 
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
@@ -95,8 +97,8 @@ label{display:block;font-weight:600}
 .booking{background:var(--sheet);border-radius:14px;padding:14px 16px;margin-bottom:10px;display:grid;gap:8px}
 .booking.held{border-left:8px solid var(--held)}
 .actions{display:flex;flex-wrap:wrap;gap:8px}
-.actions form{flex:1 1 150px}
-.actions button{width:100%;min-height:50px;font-size:1rem;padding:8px}
+.actions>*{flex:1 1 130px}
+.actions button{min-height:50px;font-size:1rem;padding:8px}
 #hint,#block-form{margin-top:16px}
 .room-row{display:flex;align-items:end;flex-wrap:wrap;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
 .room-row form:first-child{display:flex;align-items:end;gap:8px;flex:1 1 320px}

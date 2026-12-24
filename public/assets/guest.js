@@ -1,10 +1,10 @@
 'use strict';
-let state = JSON.parse(document.getElementById('state').textContent);
+let state = pageState();
 let room = state.rooms.length === 1 ? state.rooms[0].id : 0; // 0 = any room
 let first = null, last = null, name = '', notice = '', done = null, sending = false;
 
 const answer = document.getElementById('answer'), panel = document.getElementById('panel');
-const money = n => state.currency + (/^[a-z]{2,}$/i.test(state.currency) ? ' ' : '') + n.toLocaleString('en-US');
+const money = n => showMoney(state.currency, n);
 const nightFree = d => state.rooms.some(r => !taken(state, r.id, d));
 
 function status(day) {
@@ -99,12 +99,12 @@ function doneView() {
 // People come back from WhatsApp to this tab: keep showing the reference until the hold ends.
 function restoreHold() {
   try {
-    const kept = JSON.parse(sessionStorage.getItem('hold'));
+    const kept = JSON.parse(sessionStorage.getItem('hold' + base));
     if (kept && kept.expires * 1000 > Date.now()) done = kept;
   } catch { /* Storage is off: start fresh. */ }
 }
 function keepHold({ ref, until, expires, link }) {
-  try { sessionStorage.setItem('hold', JSON.stringify({ ref, until, expires, link })); } catch { /* Fine without. */ }
+  try { sessionStorage.setItem('hold' + base, JSON.stringify({ ref, until, expires, link })); } catch { /* Fine without. */ }
 }
 
 async function send(total) {
@@ -112,24 +112,16 @@ async function send(total) {
   sending = true;
   notice = '';
   draw();
-  try {
-    const answered = await fetch('/api/hold', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ room, in: first, out: last, name, total }),
-    });
-    const data = await answered.json();
-    if (data.state) state = data.state;
-    if (answered.ok) {
-      done = data;
-      keepHold(data);
-      first = last = null;
-    } else {
-      notice = data.error;
-      if (data.reason === 'taken') last = null;
-      if (!state.rooms.some(r => r.id === room)) { room = 0; last = null; }
-    }
-  } catch {
-    notice = 'No connection. Check your internet and try again.';
+  const r = await ask('/api/hold', { room, in: first, out: last, name, total });
+  if (r.state) state = r.state;
+  if (r.ok) {
+    done = r;
+    keepHold(r);
+    first = last = null;
+  } else {
+    notice = r.error;
+    if (r.reason === 'taken') last = null;
+    if (!state.rooms.some(x => x.id === room)) { room = 0; last = null; }
   }
   sending = false;
   draw();
@@ -141,22 +133,20 @@ async function send(total) {
 // Coming back to the page after a while: other guests may have booked meanwhile.
 async function refresh() {
   if (document.hidden || sending) return;
-  try {
-    const answered = await fetch('/api/state');
-    if (!answered.ok) return;
-    const fresh = await answered.json();
-    if (sending || JSON.stringify(fresh) === JSON.stringify(state)) return;
-    state = fresh;
-    if (room && !state.rooms.some(r => r.id === room)) { room = 0; last = null; }
-    if (first && first < state.today) first = last = null;
-    if (last && !state.rooms.some(r => isFree(state, r.id, first, last))) {
-      last = null;
-      notice = 'Those dates have just been taken. Please choose others.';
-    } else if (last && room && !isFree(state, room, first, last)) room = 0;
-    draw();
-  } catch { /* Offline: keep showing what we have. The booking itself is always checked again. */ }
+  const { ok, status: code, ...fresh } = await ask('/api/state');
+  // If that failed, keep showing what we have. The booking itself is always checked again.
+  if (!ok || sending || JSON.stringify(fresh) === JSON.stringify(state)) return;
+  state = fresh;
+  if (room && !state.rooms.some(r => r.id === room)) { room = 0; last = null; }
+  if (first && first < state.today) first = last = null;
+  if (last && !state.rooms.some(r => isFree(state, r.id, first, last))) {
+    last = null;
+    notice = 'Those dates have just been taken. Please choose others.';
+  } else if (last && room && !isFree(state, room, first, last)) room = 0;
+  draw();
 }
 document.addEventListener('visibilitychange', refresh);
-setInterval(refresh, 60_000);
+setInterval(refresh, 5 * 60_000);
 restoreHold();
-draw();
+if (state.rooms.length) draw();
+else document.body.classList.add('no-rooms');

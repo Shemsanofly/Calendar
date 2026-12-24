@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "villa-calendar",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+
+  // MAIN_DOMAIN, TIMEZONE and MAIN_PASSWORD are set in the Cloudflare dashboard. Keep them on deploy.
+  "keep_vars": true,
+
+  // The pages in public/. Everything except /assets/ goes through src/worker.js first.
+  "assets": {
+    "directory": "./public",
+    "binding": "PAGES",
+    "html_handling": "none",
+    "run_worker_first": ["/*", "!/assets/*"]
+  },
+
+  // The shared store for villas and bookings. Cloudflare creates it on the first deploy.
+  "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "Store" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }]
+}

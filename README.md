@@ -1,16 +1,16 @@
 # Villa calendar
 
-A small booking calendar for villas that don't need a whole website.
+A small booking calendar for villas that don't need a whole website. Made with HTML, CSS and JavaScript, and runs on Cloudflare's free plan.
 
 - **Guests** open the villa's address, tap a day, see at once whether it's free, and book on WhatsApp.
 - **Owners** open the same address with `/admin` at the end and log in. The guest page never mentions it.
-- **You** run every villa from one place, at `yourdomain.com/admin`.
+- **You** run every villa from one place.
 
-| Address | Who | What |
+| | Before you have a domain | With your own domain |
 |---|---|---|
-| `bahari.yourdomain.com` | Guests | Free dates, prices, booking |
-| `bahari.yourdomain.com/admin` | Villa owner | Deposits, blocking dates, rooms, prices, password |
-| `yourdomain.com/admin` | You | Add villas, change addresses, reset passwords |
+| Guests | `yoursite.workers.dev/bahari` | `bahari.yourdomain.com` |
+| Villa owner | `yoursite.workers.dev/bahari/admin` | `bahari.yourdomain.com/admin` |
+| You | `yoursite.workers.dev/admin` | `yourdomain.com/admin` |
 
 A villa can also use its own domain, such as `baharivillas.com` and `baharivillas.com/admin`.
 
@@ -23,39 +23,67 @@ A villa can also use its own domain, such as `baharivillas.com` and `baharivilla
 
 No payment is taken on the page. If the guest never sends the WhatsApp message, the owner still sees the request, but not the guest's number.
 
+## Put it online (free, no domain needed)
+
+1. Make a free account at [cloudflare.com](https://dash.cloudflare.com/sign-up).
+2. Go to **Workers & Pages**, choose **Create application**, then **GitHub**, and pick this repository.
+3. Keep the name `villa-calendar`. Leave the build command empty and the deploy command as `npx wrangler deploy`. Check that the production branch is the one with this code.
+4. Choose **Save and Deploy**. Cloudflare shows your address, ending in `workers.dev`.
+5. Open the new Worker's **Settings > Variables and Secrets**. Add a **Secret** named `MAIN_PASSWORD` with a long password of your own (at least 10 characters).
+6. Open your address with `/admin` at the end, log in and add a villa. Then log in at the villa's own `/admin` to add its rooms.
+
+Every change pushed to that branch goes online by itself. Bookings are kept.
+
+## Add your own domain
+
+1. In Cloudflare, add your domain (**Domains > Onboard a domain**, free plan). Cloudflare gives you two nameservers. Enter them where you bought the domain, then wait until Cloudflare says it's active.
+2. Under the domain's **DNS**, add these two records. Both must be **Proxied** (orange cloud):
+
+   | Type | Name | Content |
+   |---|---|---|
+   | AAAA | `@` | `100::` |
+   | AAAA | `*` | `100::` |
+
+3. In the Worker's **Settings > Domains & Routes**, add two routes: `yourdomain.com/*` and `*.yourdomain.com/*`.
+4. In **Settings > Variables and Secrets**, add a text variable `MAIN_DOMAIN` with the value `yourdomain.com`.
+
+After that, every villa you add works at once at `name.yourdomain.com`, with a secure address included.
+
+**A villa with its own domain:** add that domain to the same Cloudflare account, then choose **Domains & Routes > Add > Custom domain** in the Worker. Last, enter it for the villa on your `/admin` page.
+
+## Good to know
+
+- **Free limits:** Cloudflare's free plan allows 100,000 requests a day for all villas together. If you go over, the calendar stops until midnight UTC. The paid plan is $5 a month.
+- **Backups:** choose **Backup** on your `/admin` page to download every villa, room and booking. Do it regularly. There is no button to load a backup again, so keep it as your record. Passwords aren't in it.
+- **Time zone:** Tanzania is the default. For another, add a text variable `TIMEZONE`, such as `Africa/Nairobi`.
+- **Limits for guests:** up to 30 nights, 18 months ahead, and 10 holds an hour per internet connection.
+
 ## Try it on your computer
 
-You need PHP 8.1 or newer with SQLite.
+You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```bash
-php bin/demo.php
+npm install
 ```
 
 ```bash
-php -S localhost:8000 -t public public/index.php
+cp .dev.vars.example .dev.vars
 ```
-
-Open <http://bahari.localhost:8000>. The first command prints the addresses and sample passwords. (Safari may not open `.localhost` addresses. Use Chrome or Firefox.)
-
-## Put it online (cPanel or similar)
-
-1. Upload this folder **outside** `public_html`, for example to `/home/you/calendar`.
-2. Copy `config.sample.php` to `config.php`. Fill in your domain and a long password.
-3. Point your main domain at `calendar/public`. If your host can't change that folder, put the files in `public_html` instead. The included `.htaccess` files keep the private folders closed.
-4. For each villa, create its subdomain (`bahari.yourdomain.com`) or add its domain, pointing at the **same** `calendar/public` folder.
-5. Turn on SSL and "Force HTTPS" for every address, because owners type passwords there.
-6. Open `yourdomain.com/admin`, log in and add the villa. Then log in at the villa's own `/admin` to add its rooms.
-
-Check that `yourdomain.com/data/villas.sqlite` shows "Page not found" or "Forbidden". If it downloads a file, stop and move the folder out of `public_html`.
-
-If a page says "Something went wrong", first check that the web server can write to `data/`.
-
-**Backups:** everything is in `data/villas.sqlite`. Copy that file regularly.
-
-**Cloudflare or another proxy:** guests are limited to 10 holds an hour per connection. Behind a proxy, make sure your host restores visitors' real IP addresses, or everyone shares one limit.
-
-## Tests
 
 ```bash
-php tests/run.php
+npm start
 ```
+
+Then, in a second window, add a sample villa. It prints the addresses and passwords.
+
+```bash
+npm run demo
+```
+
+## Where things are
+
+| Folder | What's in it |
+|---|---|
+| `public/` | The pages (HTML), their style (CSS) and browser scripts |
+| `src/` | The booking rules, logins and shared store on Cloudflare |
+| `test/` | Checks for all of it: `npm test` |

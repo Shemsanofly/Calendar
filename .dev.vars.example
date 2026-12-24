@@ -1,0 +1,2 @@
+# For trying it on your own computer. Copy to .dev.vars. Never put .dev.vars on GitHub.
+MAIN_PASSWORD="demo-main-password"

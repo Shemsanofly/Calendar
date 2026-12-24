@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-base="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Villa calendar</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#eef6f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a242a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/assets/icon.svg">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<main class="narrow">
+<h1 data-fill="title"></h1>
+<p class="say" id="say" role="status" hidden></p>
+<form class="stack" id="login">
+<label>Password<input type="password" name="password" autocomplete="current-password" required autofocus></label>
+<button class="go">Log in</button>
+</form>
+</main>
+<script type="application/json" id="state"></script>
+<script src="/assets/ui.js"></script>
+<script src="/assets/forms.js"></script>
+<script src="/assets/login.js"></script>
+</body>
+</html>

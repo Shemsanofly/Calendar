@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en" data-base="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Villa calendar</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#eef6f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a242a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/assets/icon.svg">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<main class="owner">
+<header class="bar">
+<h1 id="villa-name" data-fill="title"></h1>
+<a class="plain" id="guest-link" href="/">Guest page</a>
+<button class="plain" id="logout">Log out</button>
+</header>
+<p class="say" id="say" role="status" hidden></p>
+<p class="say" id="no-rooms" hidden>Add your first room below. Guests see your calendar as soon as it has one.</p>
+<div class="columns" id="bookings">
+<div>
+<section>
+<h2>Waiting for deposit</h2>
+<div id="held"></div>
+</section>
+<section>
+<h2>Booked and blocked</h2>
+<div id="firm"></div>
+</section>
+<section id="expired-section" hidden>
+<h2>Ran out this week</h2>
+<p>No deposit came in time, so these dates are open again. If the deposit arrives late, you can still book them while they're free.</p>
+<div id="expired"></div>
+</section>
+</div>
+<section class="calendar">
+<h2>Block dates</h2>
+<p>For bookings from elsewhere, repairs or family.</p>
+<div class="chips" id="rooms" role="group" aria-label="Room"></div>
+<div class="month-bar">
+<button type="button" class="icon" id="prev" aria-label="Previous month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+<h2 id="month"></h2>
+<button type="button" class="icon" id="next" aria-label="Next month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+</div>
+<div class="grid week" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+<div class="grid" id="days"></div>
+<ul class="legend"><li><i class="held"></i>Waiting for deposit</li><li><i class="booked"></i>Booked or blocked</li></ul>
+<p id="hint" aria-live="polite"></p>
+<form class="stack" id="block" hidden>
+<label>Note, only you see it<input name="note" maxlength="60" placeholder="Airbnb, Lucy"></label>
+<button class="go"></button>
+</form>
+</section>
+</div>
+<section class="settings">
+<h2>Rooms and prices</h2>
+<div id="room-list"></div>
+<div class="room-row">
+<form id="new-room">
+<label>New room<input name="name" maxlength="40" placeholder="Garden room" required></label>
+<label>Night (<span class="currency"></span>)<input name="price" inputmode="numeric" placeholder="60" required></label>
+<button>Add a room</button>
+</form>
+</div>
+</section>
+<section class="settings">
+<details class="fold">
+<summary><b>Villa details and deposit</b></summary>
+<form class="stack" id="settings">
+<label>Villa name<input name="name" maxlength="60" required></label>
+<label>Where it is<input name="place" maxlength="80" placeholder="Paje, Zanzibar"></label>
+<label>WhatsApp number, with country code<input name="phone" type="tel" required></label>
+<label>Currency<select name="currency">
+<option value="$">US dollar ($)</option>
+<option value="TSh">Tanzanian shilling (TSh)</option>
+<option value="KSh">Kenyan shilling (KSh)</option>
+<option value="€">Euro (€)</option>
+<option value="£">British pound (£)</option>
+</select></label>
+<label>Deposit, % of the total<input name="deposit_pct" type="number" min="0" max="100" required></label>
+<button class="go">Save details</button>
+</form>
+</details>
+<details class="fold">
+<summary><b>Change password</b></summary>
+<form class="stack" id="password">
+<label>Current password<input type="password" name="current" autocomplete="current-password" required></label>
+<label>New password, at least 8 characters<input type="password" name="new" minlength="8" autocomplete="new-password" required></label>
+<button class="go">Change password</button>
+</form>
+</details>
+</section>
+</main>
+<script type="application/json" id="state"></script>
+<script src="/assets/ui.js"></script>
+<script src="/assets/calendar.js"></script>
+<script src="/assets/forms.js"></script>
+<script src="/assets/owner.js"></script>
+</body>
+</html>

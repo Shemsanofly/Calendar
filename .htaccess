@@ -1,4 +1,0 @@
-# Only for hosts where the web address must point at this folder instead of public/.
-Options -Indexes
-RewriteEngine On
-RewriteRule ^(.*)$ public/$1 [L]
