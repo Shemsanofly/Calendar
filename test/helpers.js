@@ -1,36 +1,23 @@
-import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
+import { createClient } from '@libsql/client';
 import { App } from '../src/app.js';
-import { createTables } from '../src/tables.js';
+import { openDb } from '../src/store.js';
 
-/** The same four calls src/store.js offers on Cloudflare, over an in-memory database. */
-export function memoryDb() {
-  const db = new DatabaseSync(':memory:');
-  const api = {
-    all: (sql, ...args) => db.prepare(sql).all(...args).map(r => ({ ...r })),
-    get: (sql, ...args) => api.all(sql, ...args)[0],
-    run: (sql, ...args) => { db.prepare(sql).run(...args); },
-    write(fn) {
-      db.exec('BEGIN');
-      try { const out = fn(); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; }
-    },
-  };
-  createTables(api);
-  return api;
-}
+/** A fresh database, through the same client the site uses. */
+export const memoryDb = () => openDb(createClient({ url: ':memory:' }));
 
 export const NOON = 1798102800; // 24 Dec 2026, 12:00 in Zanzibar
 export const HOUR = 3600;
 export const ZONE = 'Africa/Dar_es_Salaam';
 
-export function refused(reason, fn) {
-  assert.throws(fn, e => { assert.equal(e.reason, reason, e.stack); return true; });
+export async function refused(reason, fn) {
+  await assert.rejects(async () => fn(), e => { assert.equal(e.reason, reason, e.stack); return true; });
 }
 
 /** The whole app with a clock we control. */
-export function makeApp(env = {}) {
+export async function makeApp(env = {}) {
   const clock = { now: NOON };
-  const db = memoryDb();
+  const db = await memoryDb();
   const app = new App(db, { MAIN_DOMAIN: 'example.test', MAIN_PASSWORD: 'main-password-1', ...env }, () => clock.now);
   return { app, db, clock };
 }

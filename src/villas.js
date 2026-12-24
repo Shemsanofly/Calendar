@@ -1,4 +1,5 @@
 import { Refused, cleanLine, wholeNumber } from './util.js';
+import { ACTIVE } from './bookings.js';
 import { CURRENCIES } from './whatsapp.js';
 
 // Names that mean something else in a web address.
@@ -26,8 +27,8 @@ export class Villas {
     return host ? this.db.get('SELECT * FROM villas WHERE domain = ?', host) : undefined;
   }
 
-  find(id) {
-    const v = Number.isInteger(id) ? this.db.get('SELECT * FROM villas WHERE id = ?', id) : undefined;
+  async find(id) {
+    const v = Number.isInteger(id) ? await this.db.get('SELECT * FROM villas WHERE id = ?', id) : undefined;
     if (!v) throw new Refused('gone', 'That villa no longer exists.');
     return v;
   }
@@ -36,30 +37,27 @@ export class Villas {
 
   // ---- Changes ----
 
-  create(input, passwordHash) {
-    return this.db.write(() => {
-      const name = this.#name(input.name), phone = this.#phone(input.phone);
-      const [slug, domain] = this.#address(0, input.slug, input.domain);
-      return this.db.get('INSERT INTO villas (slug, domain, name, phone, password_hash) VALUES (?, ?, ?, ?, ?) RETURNING id', slug, domain, name, phone, passwordHash).id;
-    });
+  async create(input, passwordHash) {
+    const name = this.#name(input.name), phone = this.#phone(input.phone);
+    const made = await this.#withAddress(0, input.slug, input.domain, (slug, domain) =>
+      this.db.get('INSERT INTO villas (slug, domain, name, phone, password_hash) VALUES (?, ?, ?, ?, ?) RETURNING id', slug, domain, name, phone, passwordHash));
+    return made.id;
   }
 
-  updateAddress(id, slug, domain) {
-    this.db.write(() => {
-      const [s, d] = this.#address(this.find(id).id, slug, domain);
-      this.db.run('UPDATE villas SET slug = ?, domain = ? WHERE id = ?', s, d, id);
-    });
+  async updateAddress(id, slug, domain) {
+    await this.find(id);
+    await this.#withAddress(id, slug, domain, (s, d) => this.db.run('UPDATE villas SET slug = ?, domain = ? WHERE id = ?', s, d, id));
   }
 
-  updateSettings(id, input) {
+  async updateSettings(id, input) {
     const pct = wholeNumber(input.deposit_pct, 0, 100);
     if (pct === null) throw new Refused('invalid', 'The deposit must be a whole number from 0 to 100.');
     if (!CURRENCIES.includes(input.currency)) throw new Refused('invalid', 'Choose a currency from the list.');
-    this.db.run('UPDATE villas SET name = ?, place = ?, phone = ?, currency = ?, deposit_pct = ? WHERE id = ?',
+    await this.db.run('UPDATE villas SET name = ?, place = ?, phone = ?, currency = ?, deposit_pct = ? WHERE id = ?',
       this.#name(input.name), cleanLine(input.place, 80), this.#phone(input.phone), input.currency, pct, id);
   }
 
-  setPasswordHash(id, hash) { this.db.run('UPDATE villas SET password_hash = ? WHERE id = ?', hash, id); }
+  setPasswordHash(id, hash) { return this.db.run('UPDATE villas SET password_hash = ? WHERE id = ?', hash, id); }
 
   // ---- Rooms ----
 
@@ -67,28 +65,28 @@ export class Villas {
     return this.db.all('SELECT id, name, price FROM rooms WHERE villa_id = ? AND active = 1 ORDER BY id', villaId);
   }
 
-  saveRoom(villaId, roomId, name, price) {
+  async saveRoom(villaId, roomId, name, price) {
     const n = cleanLine(name, 40), p = wholeNumber(price, 1, 100_000_000);
     if (!n) throw new Refused('invalid', 'Give the room a name.');
     if (p === null) throw new Refused('invalid', 'The price must be a whole number, for example 120.');
-    const rooms = this.rooms(villaId);
+    const rooms = await this.rooms(villaId);
     if (roomId === null) {
       if (rooms.length >= 30) throw new Refused('invalid', 'A villa can have up to 30 rooms.');
-      this.db.run('INSERT INTO rooms (villa_id, name, price) VALUES (?, ?, ?)', villaId, n, p);
+      await this.db.run('INSERT INTO rooms (villa_id, name, price) VALUES (?, ?, ?)', villaId, n, p);
     } else {
       if (!rooms.some(r => r.id === roomId)) throw new Refused('gone', 'That room was already removed.');
-      this.db.run('UPDATE rooms SET name = ?, price = ? WHERE id = ?', n, p, roomId);
+      await this.db.run('UPDATE rooms SET name = ?, price = ? WHERE id = ?', n, p, roomId);
     }
   }
 
-  removeRoom(villaId, roomId, bookings) {
-    this.db.write(() => {
-      const rooms = this.rooms(villaId);
-      if (!rooms.some(r => r.id === roomId)) throw new Refused('gone', 'That room was already removed.');
-      if (rooms.length === 1) throw new Refused('invalid', 'Keep at least one room. Add the new one first.');
-      if (bookings.busy().some(b => b.room === roomId)) throw new Refused('invalid', 'That room still has bookings. Release them first.');
-      this.db.run('UPDATE rooms SET active = 0 WHERE id = ?', roomId);
-    });
+  async removeRoom(villaId, roomId, bookings) {
+    const rooms = await this.rooms(villaId);
+    if (!rooms.some(r => r.id === roomId)) throw new Refused('gone', 'That room was already removed.');
+    if (rooms.length === 1) throw new Refused('invalid', 'Keep at least one room. Add the new one first.');
+    // Checked again while saving, in case a guest books or another room is removed at this moment.
+    const done = await this.db.get(`UPDATE rooms SET active = 0 WHERE id = ? AND (SELECT COUNT(*) FROM rooms WHERE villa_id = ? AND active = 1) > 1
+      AND NOT EXISTS (SELECT 1 FROM bookings WHERE room_id = ? AND check_out > ? AND ${ACTIVE}) RETURNING id`, roomId, villaId, roomId, bookings.today, bookings.now);
+    if (!done) throw new Refused('invalid', 'That room still has bookings. Release them first.');
   }
 
   // ---- Checks ----
@@ -107,7 +105,18 @@ export class Villas {
     return digits;
   }
 
-  #address(id, slugInput, domainInput) {
+  /** Checks the address, then saves. Two people can pick the same one at once, so the database has the last word. */
+  async #withAddress(id, slugInput, domainInput, save) {
+    const address = await this.#address(id, slugInput, domainInput);
+    try {
+      return await save(...address);
+    } catch (e) {
+      if (String(e.code).startsWith('SQLITE_CONSTRAINT')) await this.#address(id, slugInput, domainInput);
+      throw e;
+    }
+  }
+
+  async #address(id, slugInput, domainInput) {
     const slug = typeof slugInput === 'string' ? slugInput.trim().toLowerCase() : '';
     if (!/^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$/.test(slug)) {
       throw new Refused('invalid', 'The short address can use letters, numbers and dashes, for example bahari.');
@@ -122,8 +131,8 @@ export class Villas {
         throw new Refused('invalid', "The villa's own domain can't be part of your main domain. Use the short address for that.");
       }
     }
-    if (this.db.get('SELECT 1 FROM villas WHERE slug = ? AND id <> ?', slug, id)) throw new Refused('invalid', `Another villa already uses “${slug}”.`);
-    if (domain && this.db.get('SELECT 1 FROM villas WHERE domain = ? AND id <> ?', domain, id)) throw new Refused('invalid', `Another villa already uses ${domain}.`);
+    if (await this.db.get('SELECT 1 FROM villas WHERE slug = ? AND id <> ?', slug, id)) throw new Refused('invalid', `Another villa already uses “${slug}”.`);
+    if (domain && await this.db.get('SELECT 1 FROM villas WHERE domain = ? AND id <> ?', domain, id)) throw new Refused('invalid', `Another villa already uses ${domain}.`);
     return [slug, domain];
   }
 }

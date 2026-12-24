@@ -3,11 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "wrangler dev",
+    "start": "node bin/serve.js",
     "demo": "node bin/demo.js",
-    "deploy": "wrangler deploy",
     "test": "node --test test/*.test.js"
   },
   "engines": { "node": ">=22.13" },
-  "devDependencies": { "wrangler": "^4.177.0" }
+  "dependencies": { "@libsql/client": "^0.18.0" }
 }

@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en" data-base="">
+<html lang="en" data-base="{{base}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Villa calendar</title>
+<title>{{title}}</title>
 <meta name="description" content="See which nights are free and book on WhatsApp.">
-<meta property="og:title" content="">
+<meta property="og:title" content="{{title}}: free dates and prices">
 <meta property="og:description" content="See which nights are free and book on WhatsApp.">
 <meta name="theme-color" content="#eef6f5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a242a" media="(prefers-color-scheme: dark)">
@@ -15,8 +15,8 @@
 <body>
 <main class="guest">
 <header>
-<h1 data-fill="title"></h1>
-<p data-fill="place"></p>
+<h1>{{heading}}</h1>
+<p>{{place}}</p>
 </header>
 <p class="answer soon"><strong>Dates coming soon</strong></p>
 <div class="answer" id="answer" aria-live="polite"><p>Pick your dates</p></div>
@@ -32,10 +32,10 @@
 <ul class="legend"><li><i class="held"></i>On hold for another guest</li><li><i class="booked"></i>Booked</li></ul>
 </section>
 <section class="panel" id="panel" aria-label="Your stay"></section>
-<p class="contact"><a data-whatsapp href="https://wa.me/">Ask a question on WhatsApp</a></p>
+<p class="contact"><a href="https://wa.me/{{phone}}">Ask a question on WhatsApp</a></p>
 <noscript><p>This calendar needs JavaScript. You can also ask us on WhatsApp.</p></noscript>
 </main>
-<script type="application/json" id="state"></script>
+<script type="application/json" id="state">{{state}}</script>
 <script src="/assets/ui.js"></script>
 <script src="/assets/calendar.js"></script>
 <script src="/assets/guest.js"></script>

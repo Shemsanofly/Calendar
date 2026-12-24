@@ -1,21 +1,14 @@
-import { DurableObject } from 'cloudflare:workers';
-import { App } from './app.js';
-import { createTables } from './tables.js';
+import { TABLES } from './tables.js';
 
-/** The one shared store. Cloudflare runs a single copy, so two bookings can never cross. */
-export class Store extends DurableObject {
-  constructor(ctx, env) {
-    super(ctx, env);
-    const { storage } = ctx, all = (sql, ...args) => storage.sql.exec(sql, ...args).toArray();
-    const db = {
-      all,
-      get: (sql, ...args) => all(sql, ...args)[0],
-      run: (sql, ...args) => { all(sql, ...args); },
-      write: fn => storage.transactionSync(fn),
-    };
-    createTables(db);
-    this.app = new App(db, env);
-  }
-
-  visit(request) { return this.app.visit(request); }
+/**
+ * The shared database. Vercel runs several copies of this site at once, all using this one store,
+ * so anything that has to be checked before it is saved does both in a single statement.
+ */
+export async function openDb(client) {
+  await client.batch(TABLES, 'write');
+  const all = async (sql, ...args) => {
+    const { columns, rows } = await client.execute({ sql, args });
+    return rows.map(row => Object.fromEntries(columns.map((name, i) => [name, row[i]])));
+  };
+  return { all, get: async (sql, ...args) => (await all(sql, ...args))[0], run: async (sql, ...args) => { await all(sql, ...args); } };
 }
