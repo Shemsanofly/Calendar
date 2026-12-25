@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { memoryDb } from './helpers.js';
 import http from 'node:http';
+import { fillPage } from '../src/pages.js';
 import { NotSetUp, makeHandler } from '../src/web.js';
 
 const port = 20000 + Math.floor(Math.random() * 20000), dir = mkdtempSync(join(tmpdir(), 'villa-'));
@@ -91,6 +92,10 @@ test('logins travel safely', async () => {
 test('a login on a secure address stays on secure addresses', async () => {
   const r = await ask('example.test', '/admin/api/login', { json: { password: 'main-password-1' }, headers: { 'X-Forwarded-Proto': 'https', Origin: 'https://example.test' } });
   assert.match(r.headers['set-cookie'][0], /; Secure$/);
+});
+test('every page ends with the copyright line', () => {
+  const line = `<footer>© ${new Date().getFullYear()} Villa Nights. Designed by MB</footer>`;
+  for (const name of ['guest', 'home', 'login', 'main', 'message', 'owner']) assert.equal(fillPage(name, {}, null).split(line).length, 2, name);
 });
 test('broken requests are refused politely', async () => {
   const send = body => ask('example.test', '/admin/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, raw: body });
