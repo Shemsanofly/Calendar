@@ -11,6 +11,12 @@ export function cleanHost(host) {
   return /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/.test(h) && !h.includes('\n') ? h : '';
 }
 
+/** A WhatsApp number as digits only, with its country code. "" when it isn't one. */
+export function cleanPhone(value) {
+  const digits = typeof value === 'string' ? value.replace(/[\s().+-]/g, '').replace(/^00/, '') : '';
+  return /^[1-9]\d{8,14}$/.test(digits) ? digits : '';
+}
+
 /** The villas on this system: their addresses, settings and rooms. */
 export class Villas {
   constructor(db, mainDomain) {
@@ -98,11 +104,9 @@ export class Villas {
   }
 
   #phone(value) {
-    const digits = typeof value === 'string' ? value.replace(/[\s().+-]/g, '').replace(/^00/, '') : '';
-    if (!/^[1-9]\d{8,14}$/.test(digits)) {
-      throw new Refused('invalid', 'Write the WhatsApp number with its country code and no leading 0, for example 255712345678.');
-    }
-    return digits;
+    const phone = cleanPhone(value);
+    if (!phone) throw new Refused('invalid', 'Write the WhatsApp number with its country code and no leading 0, for example 255712345678.');
+    return phone;
   }
 
   /** Checks the address, then saves. Two people can pick the same one at once, so the database has the last word. */

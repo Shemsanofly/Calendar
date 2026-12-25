@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en" data-base="{{base}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{title}}: a booking calendar for your villa</title>
+<meta name="description" content="Show guests which nights are free and take bookings on WhatsApp. No website needed.">
+<meta property="og:title" content="{{title}}: a booking calendar for your villa">
+<meta property="og:description" content="Show guests which nights are free and take bookings on WhatsApp. No website needed.">
+<meta name="theme-color" content="#eef6f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a242a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/assets/icon.svg">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<main class="home">
+<div class="try">
+<header>
+<p class="brand"><img src="/assets/icon.svg" alt="">{{title}}</p>
+<h1>Show guests which nights are free</h1>
+<p class="lead">Your villa gets its own calendar. Guests pick their dates and book with you on WhatsApp. You don't need a website.</p>
+</header>
+<section class="calendar" aria-label="Sample calendar">
+<div class="month-bar">
+<button type="button" class="icon" id="prev" aria-label="Previous month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+<h2 id="month"></h2>
+<button type="button" class="icon" id="next" aria-label="Next month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+</div>
+<div class="grid week" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+<div class="grid" id="days"></div>
+<ul class="legend"><li><i class="held"></i>On hold</li><li><i class="booked"></i>Booked</li></ul>
+</section>
+<section class="panel" id="panel" aria-label="Try it" aria-live="polite"></section>
+</div>
+<div class="about">
+<section>
+<h2>Guests only need a link</h2>
+<p>Share it on Instagram or WhatsApp. There's no app to install and no account to make.</p>
+<p class="address">{{example}}</p>
+</section>
+<section>
+<h2>You run it from your phone</h2>
+<p>You get a private page with a password. Confirm deposits, change prices, and block nights booked somewhere else.</p>
+</section>
+<section>
+<h2>Guests pay you directly</h2>
+<p>This site never takes money. You agree on the deposit with your guest on WhatsApp.</p>
+</section>
+</div>
+<section class="ask" {{noContact}}>
+<h2>Want a calendar for your villa?</h2>
+<a class="go" href="https://wa.me/{{phone}}?text=Hi%2C%20I%27d%20like%20a%20Villa%20Nights%20calendar%20for%20my%20villa.">Ask on WhatsApp</a>
+</section>
+<p class="small">Looking for a villa's free nights? Open the link that villa gave you.</p>
+<noscript><p>The sample calendar needs JavaScript.</p></noscript>
+</main>
+<script type="application/json" id="state">{{state}}</script>
+<script src="/assets/ui.js"></script>
+<script src="/assets/calendar.js"></script>
+<script src="/assets/home.js"></script>
+</body>
+</html>

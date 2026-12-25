@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-const pages = Object.fromEntries(['guest', 'login', 'main', 'message', 'owner']
+const pages = Object.fromEntries(['guest', 'home', 'login', 'main', 'message', 'owner']
   .map(name => [name, readFileSync(new URL(`../views/${name}.html`, import.meta.url), 'utf8')]));
 const SIGNS = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 

@@ -27,9 +27,17 @@ test('the web address picks the villa', async () => {
   assert.equal(await title('example.test', '/bahari'), '200 Bahari');
   assert.equal(await title('example.test', '/bahari/'), '200 Bahari');
   assert.equal(await title('example.test', '/bahari/admin'), '200 Log in');
-  assert.equal(await title('example.test'), '200 Villa calendars');
+  assert.equal(await title('example.test'), '200 Villa Nights');
   for (const path of ['/nobody', '/bahari/nothing', '/admin/nothing', '/guest.html']) assert.equal((await main.get(path)).status, 404, path);
   assert.equal((await guest.get('/kusi')).status, 404);
+});
+test('the welcome page shows a contact button only when there is a number', async () => {
+  const home = async env => (await visitor((await makeApp(env)).app, 'example.test').get('/'));
+  const { page, fill, state } = await home({ CONTACT_PHONE: '+255 712 345 678' });
+  assert.deepEqual([page, fill.phone, fill.noContact, fill.example], ['home', '255712345678', '', 'your-villa.example.test']);
+  assert.deepEqual([state.today, state.lastDay], ['2026-12-24', '2027-06-22']);
+  for (const CONTACT_PHONE of [undefined, '', '0712 345 678', 'call me']) assert.equal((await home({ CONTACT_PHONE })).fill.noContact, 'hidden');
+  assert.equal((await home({ MAIN_DOMAIN: undefined })).fill.example, 'example.test/your-villa');
 });
 test('it works before there is a domain', async () => {
   const { app } = await open({ MAIN_DOMAIN: undefined });

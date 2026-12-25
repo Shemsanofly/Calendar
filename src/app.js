@@ -1,5 +1,5 @@
-import { Refused, timeIn } from './util.js';
-import { Villas, cleanHost } from './villas.js';
+import { Refused, addDays, dateIn, timeIn } from './util.js';
+import { Villas, cleanHost, cleanPhone } from './villas.js';
 import { Bookings, HOLD_HOURS, MAX_NIGHTS } from './bookings.js';
 import { Sessions, Throttle, checkPassword, hashPassword, sameText, sha256 } from './logins.js';
 import { whatsappLink } from './whatsapp.js';
@@ -19,6 +19,7 @@ export class App {
     this.clock = clock;
     this.zone = env.TIMEZONE || 'Africa/Dar_es_Salaam';
     this.mainPassword = env.MAIN_PASSWORD || '';
+    this.contact = cleanPhone(env.CONTACT_PHONE);
     this.mainDomain = cleanHost(env.MAIN_DOMAIN);
     this.villas = new Villas(db, this.mainDomain);
   }
@@ -50,7 +51,7 @@ export class App {
 
   async #route(v, path) {
     if (path === '/admin' || path.startsWith('/admin/')) return this.#admin(v, path.slice('/admin'.length));
-    if (!v.villa) return path === '' && !v.post ? message(200, 'Villa calendars', 'Open the address your villa gave you to see its free dates.') : notFound();
+    if (!v.villa) return path === '' && !v.post ? this.#home(v) : notFound();
     if (path === '' && !v.post) {
       const { name, place, phone } = v.villa;
       return { status: 200, page: 'guest', title: name, state: await this.#calendar(v), fill: { heading: name, place, phone } };
@@ -58,6 +59,13 @@ export class App {
     if (path === '/api/state' && !v.post) return answer(200, await this.#calendar(v));
     if (path === '/api/hold' && v.post) return this.#hold(v);
     return notFound();
+  }
+
+  /** The welcome page, with a sample calendar to try. */
+  #home(v) {
+    const today = dateIn(this.zone, v.now), example = this.mainDomain ? `your-villa.${this.mainDomain}` : `${v.host}/your-villa`;
+    return { status: 200, page: 'home', title: 'Villa Nights', state: { today, lastDay: addDays(today, 180), holdHours: HOLD_HOURS },
+      fill: { example, phone: this.contact, noContact: this.contact ? '' : 'hidden' } };
   }
 
   #bookings(v) { return new Bookings(this.db, v.villa, v.now, this.zone); }
@@ -101,7 +109,7 @@ export class App {
     if (!v.post) {
       if (path === '') {
         return inside ? { status: 200, page: v.villa ? 'owner' : 'main', title: v.villa?.name ?? 'Villas', state: await state(), fill: { heading: v.villa?.name } }
-          : { status: 200, page: 'login', title: 'Log in', fill: { heading: v.villa?.name ?? 'Villa calendars' } };
+          : { status: 200, page: 'login', title: 'Log in', fill: { heading: v.villa?.name ?? 'Villa Nights' } };
       }
       if (path !== '/api/state' && (path !== '/backup' || v.villa)) return notFound();
       if (!inside) return answer(401, { error: 'Please log in again.' });
