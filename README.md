@@ -49,6 +49,7 @@ After that, every villa you add works at once at `name.yourdomain.com`, with a s
 
 - **Cost:** Vercel's free plan is only for [personal or non-commercial use](https://vercel.com/legal/terms). For a business you need Pro, from $20 a month. Turso's free plan is enough to start with.
 - **Previews:** if you connect the database for **Preview** as well, test versions of the site change your real bookings.
+- **Welcome page:** your main address explains Villa Nights with a sample calendar to try. To show an **Ask on WhatsApp** button there, add an environment variable `CONTACT_PHONE` with your number, such as `255712345678`, then redeploy.
 - **Backups:** choose **Backup** on your `/admin` page to download every villa, room and booking. Do it regularly. There is no button to load a backup again, so keep it as your record. Passwords aren't in it.
 - **Time zone:** Tanzania is the default. For another, add an environment variable `TIMEZONE`, such as `Africa/Nairobi`, then redeploy.
 - **Limits for guests:** up to 30 nights, 18 months ahead, and 10 holds an hour per internet connection.

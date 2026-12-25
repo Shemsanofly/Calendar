@@ -81,6 +81,26 @@ body:not(.no-rooms) .soon,.no-rooms #answer,.no-rooms .calendar,.no-rooms .panel
 .contact{margin-top:24px}
 .contact a{display:inline-block;padding:10px 0}
 
+/* Welcome page: a sample calendar to try, first as the guest, then as the owner. */
+.brand{display:flex;align-items:center;gap:10px;font-size:1.25rem;font-weight:700;color:var(--ink)}
+.brand img{width:32px;height:32px}
+.home h1{font-size:clamp(2.5rem,11vw,3.25rem);font-weight:800;line-height:1.02;letter-spacing:-.03em;text-wrap:balance;margin:32px 0 14px}
+.home .lead{font-size:1.125rem;margin-bottom:28px}
+.home .panel{align-content:start;min-height:19rem}
+.steps{margin:0;padding-left:1.4em;display:grid;gap:10px;color:var(--mute);max-width:44ch}
+.steps li::marker{color:var(--sea);font-weight:700}
+.home .panel h2{font-size:1.5rem;letter-spacing:-.015em}
+.home .panel h2:focus{outline:0}
+.bubble{justify-self:start;max-width:34ch;padding:12px 16px;border-radius:16px 16px 16px 4px;background:var(--shallow);color:var(--ink);overflow-wrap:anywhere}
+.about{display:grid;gap:28px;margin-top:40px;padding-top:32px;border-top:1px solid var(--line)}
+.about h2{margin-bottom:6px}
+.about p{max-width:42ch}
+.address{color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+.ask{margin-top:40px}
+.ask h2{font-size:1.5rem;margin-bottom:14px}
+.ask .go{max-width:440px}
+.small{margin-top:32px}
+
 /* Owner and system pages */
 .narrow{padding-top:12vh}
 .narrow h1{font-size:1.75rem;margin-bottom:16px}
@@ -119,6 +139,11 @@ body:not(.no-rooms) .soon,.no-rooms #answer,.no-rooms .calendar,.no-rooms .panel
   .guest .calendar{grid-column:2;grid-row:1/span 4}
   .guest .answer{margin-top:36px}
   .guest .answer p{font-size:3.25rem}
+  .home{max-width:980px;padding-top:56px}
+  .try{display:grid;grid-template-columns:1fr 440px;grid-template-rows:auto 1fr;column-gap:64px}
+  .try .calendar{grid-column:2;grid-row:1/span 2}
+  .home .panel{margin-top:0}
+  .about{grid-template-columns:repeat(3,1fr);gap:40px;margin-top:64px;padding-top:40px}
   .owner{max-width:1000px;padding-top:32px}
   .columns{display:grid;grid-template-columns:1fr 440px;gap:56px;align-items:start}
   .settings{max-width:560px}
